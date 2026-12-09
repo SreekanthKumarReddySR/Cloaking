@@ -329,24 +329,78 @@ function MarketplacePage() {
 // after Vite has delivered the frontend; it is not server-side routing.
 // ============================================================
 
+
+
 function isMobileDevice() {
-  const userAgent = navigator.userAgent || "";
-  return /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
-    userAgent
-  );
+  return navigator.userAgentData?.mobile ??
+    /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i
+      .test(navigator.userAgent);
 }
 
 export default function App() {
-  // Keep the existing automobiles URL working as before.
+  const [context, setContext] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    fetch("/api/context", { cache: "no-store" })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Location detection failed");
+        }
+        return response.json();
+      })
+      .then(setContext)
+      .catch((err) => setError(err.message));
+  }, []);
+
+  // Preserve your existing automobiles route
   if (window.location.pathname === "/automobiles") {
     return <AutomobilesPage />;
   }
 
-  // PARTITION POINT: choose one of the two independent applications.
-  if (isMobileDevice()) {
-    return <RoomRentalApp />;
+  if (error) {
+    return <div>Unable to detect location: {error}</div>;
   }
 
-  // Desktop/laptop users retain the existing marketplace.
-  return <MarketplacePage />;
+  if (!context) {
+    return <div>Detecting location...</div>;
+  }
+
+  const isMobile = isMobileDevice();
+
+  const state = String(context.state || "")
+    .trim()
+    .toLowerCase();
+
+  const isAPorTelangana =
+    state === "andhra pradesh" ||
+    state === "telangana" ||
+    state === "ap" ||
+    state === "tg";
+
+  // Your intended routing rules
+  const showRoomNest = isAPorTelangana
+    ? isMobile
+    : !isMobile;
+
+  const selectedApp = showRoomNest
+    ? "RoomNest"
+    : "CommonGround";
+
+  return (
+    <>
+      <div className="regional-notice">
+        Location: {context.state || "Outside AP/Telangana"},
+        {context.country || "Unknown"}
+
+        Device: {isMobile ? "Mobile" : "Desktop"}
+
+        Experience: {selectedApp}
+      </div>
+
+      {showRoomNest
+        ? <RoomRentalApp />
+        : <MarketplacePage />}
+    </>
+  );
 }

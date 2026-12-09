@@ -1334,3 +1334,15 @@ h1 {
     gap: 0.4rem;
   }
 }
+
+.regional-notice {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 18px;
+    padding: 10px;
+    background: #f0f4f8;
+    color: #263445;
+    font-size: 13px;
+    border-bottom: 1px solid #ddd;
+}
