@@ -35,11 +35,10 @@ app.get("/api/context", (request, response) => {
       request.get("cf-ipcountry") || ""
     ).trim().toUpperCase();
 
-    // 2. Default values
     let country = "Unknown";
     let state = null;
 
-    // 3. Detect country using Cloudflare
+    // 2. Detect country using Cloudflare
     if (
       /^[A-Z]{2}$/.test(countryCode) &&
       countryCode !== "XX"
@@ -48,18 +47,13 @@ app.get("/api/context", (request, response) => {
         type: "region"
       }).of(countryCode) || countryCode;
 
-      // 4. Detect Indian state only for Indian visitors
+      // 3. Detect Indian state only for Indian visitors
       if (countryCode === "IN") {
         try {
           const indiaLocation = getIndiaLocation(request);
 
           if (!indiaLocation.error && indiaLocation.state) {
             state = indiaLocation.state;
-          } else {
-            console.log(
-              "Indian state could not be detected:",
-              indiaLocation.error || "State unavailable"
-            );
           }
         } catch (error) {
           console.error("Indian state detection error:", error);
@@ -67,8 +61,8 @@ app.get("/api/context", (request, response) => {
       }
     }
 
-    // 5. Fallback only if Cloudflare country header is missing
-    else if (!countryCode) {
+    // 4. Fallback when Cloudflare country header is unavailable
+    else {
       try {
         const location = getIndiaLocation(request);
 
@@ -86,6 +80,15 @@ app.get("/api/context", (request, response) => {
       }
     }
 
+    // 5. Normalize country code for frontend
+    const normalizedCountryCode =
+      countryCode && /^[A-Z]{2}$/.test(countryCode) &&
+      countryCode !== "XX"
+        ? countryCode
+        : country.toLowerCase() === "india"
+          ? "IN"
+          : null;
+
     // 6. Detect language
     const language = resolveLanguage(
       request.get("accept-language"),
@@ -99,8 +102,8 @@ app.get("/api/context", (request, response) => {
 
     // 8. Log debugging information
     console.log("Visitor context:", {
-      countryCode: countryCode || "HEADER MISSING",
       country,
+      countryCode: normalizedCountryCode || "Unknown",
       state: state || "Unknown",
       userAgent,
       visitorIPAvailable: Boolean(
@@ -111,10 +114,10 @@ app.get("/api/context", (request, response) => {
     // 9. Prevent caching of visitor-specific information
     response.set("Cache-Control", "private, no-store");
 
-    // 10. Always return a consistent response
+    // 10. Return consistent response
     response.status(200).json({
       country,
-      countryCode: countryCode || null,
+      countryCode: normalizedCountryCode,
       state,
       userAgent,
       language,
@@ -125,7 +128,6 @@ app.get("/api/context", (request, response) => {
   } catch (error) {
     console.error("Context API error:", error);
 
-    // Return a usable fallback instead of preventing the app from loading
     response.set("Cache-Control", "private, no-store");
 
     response.status(200).json({
